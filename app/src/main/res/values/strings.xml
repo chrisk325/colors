@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Colors</string>
+    <string name="channel_name">Screen filter</string>
+    <string name="notification_on">Screen filter is on</string>
+    <string name="notification_resume">Filter paused. Tap to allow screen capture again</string>
+    <string name="turn_off">Turn off</string>
+    <string name="accessibility_label">Colors screen filter</string>
+    <string name="accessibility_description">Shows the colour filter on top of every app at full strength while touches keep working, and notices which app is open so that per-app settings apply. It cannot read what is on the screen.</string>
+</resources>
