@@ -23,11 +23,11 @@ import androidx.annotation.RequiresApi
 data class OverlayHost(val context: Context, val windowType: Int, val trusted: Boolean) {
     /**
      * Since Android 12, touches are only passed through a normal app overlay when it is at most
-     * 80% opaque. Accessibility overlays are trusted and exempt. Without a touchscreen (TV) the
-     * rule is irrelevant.
+     * 80% opaque. Accessibility overlays are trusted and exempt. With nothing but a remote control
+     * the rule is irrelevant.
      */
-    fun maxWindowAlpha(hasTouch: Boolean): Float =
-        if (trusted || !hasTouch || Build.VERSION.SDK_INT < 31) 1f else 0.8f
+    fun maxWindowAlpha(hasPointer: Boolean): Float =
+        if (trusted || !hasPointer || Build.VERSION.SDK_INT < 31) 1f else 0.8f
 }
 
 @Suppress("DEPRECATION")

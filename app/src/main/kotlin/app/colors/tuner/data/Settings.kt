@@ -2,6 +2,8 @@ package app.colors.tuner.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,8 +69,13 @@ class Settings private constructor(private val prefs: SharedPreferences) {
         val next = transform(state.value)
         if (next == state.value) return
         state.value = next
-        save(next)
+        // Sliders fire many times a second, flash storage should not.
+        handler.removeCallbacks(write)
+        handler.postDelayed(write, 400)
     }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val write = Runnable { save(state.value) }
 
     private fun load() = Config(
         effects = parse(prefs.getString("effects", null))?.let(Effects::fromJson) ?: Effects.NEUTRAL,

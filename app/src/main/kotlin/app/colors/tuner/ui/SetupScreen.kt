@@ -86,7 +86,7 @@ fun SetupScreen() {
                     if (Build.VERSION.SDK_INT >= 33) " If the switch is greyed out: App info, three dots, Allow restricted settings." else "",
                 "Turn on",
             ) { open(context, Intent(SystemSettings.ACTION_ACCESSIBILITY_SETTINGS)) }
-            Step("Display over other apps", overlay, "Enough on a TV or projector. On a phone it limits the filter to 80% strength.", "Allow") {
+            Step("Display over other apps", overlay, "Enough when you only use a remote. With touch or a mouse it limits the filter to 80% strength.", "Allow") {
                 open(context, Intent(SystemSettings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
             }
             Step("Usage access", usage, "Only for per-app settings without the accessibility service.", "Allow") {

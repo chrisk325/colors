@@ -257,7 +257,7 @@ class EffectService : Service() {
         val key = listOf(host, size)
         if (tint == null || tintKey != key) {
             hideTint()
-            tint = runCatching { TintOverlay(host, size, host.maxWindowAlpha(Device.hasTouch(this))) }
+            tint = runCatching { TintOverlay(host, size, host.maxWindowAlpha(Device.hasPointer())) }
                 .onFailure { Log.w(TAG, "overlay rejected", it) }.getOrNull()
             tintKey = key
         }
@@ -296,12 +296,15 @@ class EffectService : Service() {
             fpsCap = Planner.fpsCap(config.fpsCap, caps.lowRam),
             extended = config.hdrOutput && !cpu && !hdrBroken && !singleApp && hdrOutputAvailable(displays),
             hideFromCapture = !singleApp,
-            windowAlpha = host.maxWindowAlpha(Device.hasTouch(this)),
+            windowAlpha = host.maxWindowAlpha(Device.hasPointer()),
         )
         // Do not hammer a device that just refused exactly this.
         if (options == failedOptions) return
         filter.show(host, options, kernel)
     }
+
+    /** A still screen draws nothing, so the last reading would otherwise stay up forever. */
+    private val clearStats = Runnable { EngineState.update { it.copy(fps = 0f, frameMs = 0f) } }
 
     private val liveEvents = object : LiveFilter.Events {
         override fun onRunning(options: LiveOptions) = EngineState.update {
@@ -319,6 +322,8 @@ class EffectService : Service() {
 
         override fun onStats(fps: Float, frameMs: Float) {
             EngineState.update { it.copy(fps = fps, frameMs = frameMs) }
+            main.removeCallbacks(clearStats)
+            main.postDelayed(clearStats, 2500)
             if (settings.config.value.quality != Quality.Auto || autoStep >= Planner.AUTO_STEPS.lastIndex) return
             slowSeconds = if (frameMs > Planner.SLOW_FRAME_MS) slowSeconds + 1 else 0
             if (slowSeconds >= 3) {
@@ -420,6 +425,7 @@ class EffectService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
+        main.removeCallbacksAndMessages(null)
         poller.set(false)
         displays.unregisterDisplayListener(displayListener)
         unregisterReceiver(screenReceiver)

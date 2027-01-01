@@ -223,9 +223,14 @@ class LiveFilter(
         }
     }
 
+    /** Deferred, because this is often reached from inside a callback of the very view it removes. */
     private fun fail(message: String, options: LiveOptions) {
-        hide()
-        events.onFailed(message, options)
+        val gen = generation
+        main.post {
+            if (gen != generation) return@post
+            hide()
+            events.onFailed(message, options)
+        }
     }
 
     private fun detach() {

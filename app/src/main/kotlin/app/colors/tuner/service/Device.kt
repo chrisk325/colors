@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.Process
 import android.provider.Settings as SystemSettings
 import android.view.Display
+import android.view.InputDevice
 import android.view.WindowManager
 import app.colors.tuner.data.CaptureMode
 import app.colors.tuner.engine.Capabilities
@@ -33,8 +34,20 @@ object Device {
             !hasTouch(context)
     }
 
-    fun hasTouch(context: Context) =
+    private fun hasTouch(context: Context) =
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
+
+    /**
+     * Whether taps or clicks can land on the overlay. Asks for real input devices, because many TV
+     * boxes declare a touchscreen they do not have, while their remotes may well contain a mouse.
+     */
+    fun hasPointer(): Boolean = InputDevice.getDeviceIds().any { id ->
+        val d = InputDevice.getDevice(id) ?: return@any false
+        !d.isVirtual && (
+            d.supportsSource(InputDevice.SOURCE_TOUCHSCREEN) || d.supportsSource(InputDevice.SOURCE_MOUSE) ||
+                d.supportsSource(InputDevice.SOURCE_STYLUS)
+            )
+    }
 
     fun capabilities(context: Context, rooted: Boolean): Capabilities {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
