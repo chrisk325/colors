@@ -85,7 +85,16 @@ void main() {
     // Pure black in: leave a transparent hole. DRM-protected layers are captured as solid black,
     // so the real picture underneath stays visible.
     float a = step(0.002, max(src.r, max(src.g, src.b)));
+#ifdef CORRECT
+    // The most transparent layer that turns src into c when blended over it, see filter.cpp.
+    vec3 up = step(src, c);
+    vec3 q = (mix(c, 1.0 - c, up) + 0.001) / (mix(src, 1.0 - src, up) + 0.001);
+    float o = floor((1.0 - min(1.0, min(q.r, min(q.g, q.b)))) * 255.0 + 0.5) / 255.0;
+    c = clamp(c - (1.0 - o) * src, 0.0, o);
+    gl_FragColor = vec4(c, o) * a;
+#else
     gl_FragColor = vec4(c * a, a);
+#endif
 }
 """
 

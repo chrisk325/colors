@@ -14,8 +14,9 @@ struct Params {
     float offset;     // added to every channel, in 0..1 units
     float sharpen;    // 0 = off
     float hdr;        // 0 = off
+    float keep;       // 1 = output a correction layer, 0 = output the finished picture
 };
-constexpr int kParamCount = 12;
+constexpr int kParamCount = 13;
 
 struct View {
     const uint8_t* src;
@@ -34,8 +35,20 @@ public:
     Filter(const Filter&) = delete;
     Filter& operator=(const Filter&) = delete;
 
-    /** RGBA8888 in, premultiplied RGBA8888 out. Pure black source pixels become transparent. */
-    void process(const View& view, const Params& params);
+    /**
+     * RGBA8888 in, premultiplied RGBA8888 out. Pure black source pixels become transparent.
+     *
+     * With keep = 1 the output is the most transparent layer that, blended over the original,
+     * yields the filtered picture. Whatever the original has beyond our resolution (4K detail, a
+     * newer video frame) therefore still shows.
+     *
+     * Only rows y0 until y1 are written.
+     */
+    void process(const View& view, const Params& params, int y0, int y1);
+    void process(const View& view, const Params& params) { process(view, params, 0, view.height); }
+
+    /** Rows around a changed one whose output can change too. */
+    static int reach(const Params& p) { return p.hdr > 0.0f ? 3 * kCell : p.sharpen > 0.0f ? 1 : 0; }
 
 private:
     static constexpr int kBand = 16;
@@ -63,6 +76,8 @@ private:
     bool quit_ = false;
     std::atomic<int> nextBand_{0};
     int bandCount_ = 0;
+    int rowStart_ = 0;
+    int rowEnd_ = 0;
 
     View view_{};
     Params params_{};

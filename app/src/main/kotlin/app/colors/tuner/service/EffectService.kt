@@ -26,7 +26,9 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import app.colors.tuner.R
 import app.colors.tuner.data.Config
+import app.colors.tuner.data.Layer
 import app.colors.tuner.data.Method
+import app.colors.tuner.data.Processor
 import app.colors.tuner.data.Quality
 import app.colors.tuner.data.Settings
 import app.colors.tuner.engine.Active
@@ -287,11 +289,12 @@ class EffectService : Service() {
 
     private fun showLive(host: OverlayHost, config: Config, caps: Capabilities, kernel: Kernel) {
         val filter = live ?: return
-        val cpu = gpuBroken || Planner.useCpu(config.processor, caps)
+        val cpu = gpuBroken || config.processor == Processor.Cpu
         val size = realSize(displays.getDisplay(Display.DEFAULT_DISPLAY))
-        val (w, h) = Planner.bufferSize(size.x, size.y, config.quality, cpu, caps.lowRam, autoStep)
+        val (w, h) = Planner.bufferSize(size.x, size.y, config.quality, cpu, caps.lowRam, config.layer, autoStep)
         val options = LiveOptions(
             cpu = cpu,
+            correction = config.layer == Layer.Correction,
             buffer = Point(w, h),
             fpsCap = Planner.fpsCap(config.fpsCap, caps.lowRam),
             extended = config.hdrOutput && !cpu && !hdrBroken && !singleApp && hdrOutputAvailable(displays),

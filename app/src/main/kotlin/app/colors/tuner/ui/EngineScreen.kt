@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.colors.tuner.data.CaptureMode
+import app.colors.tuner.data.Layer
 import app.colors.tuner.data.Method
 import app.colors.tuner.data.Processor
 import app.colors.tuner.data.Quality
@@ -70,11 +71,15 @@ fun EngineScreen() {
         }
         Section("Run the live filter on") {
             Choices(Processor.entries, config.processor, { it.label }) { p -> settings.update { it.copy(processor = p) } }
-            Body("GPU is faster on nearly every device. Try CPU if the GPU is very weak or games stutter." + if (gpu.isNotEmpty()) " Your GPU: $gpu." else "")
+            Body("CPU leaves the graphics chip to your video or game. Try GPU if the processor is the weaker part." + if (gpu.isNotEmpty()) " Your GPU: $gpu." else "")
+        }
+        Section("Picture") {
+            Choices(Layer.entries, config.layer, { it.label }) { l -> settings.update { it.copy(layer = l) } }
+            Body(config.layer.summary)
         }
         Section("Filter resolution") {
             Choices(Quality.entries, config.quality, { it.label }) { q -> settings.update { it.copy(quality = q) } }
-            Body("Lower is faster but softer. Auto starts at a size that suits this device and steps down if frames take too long.")
+            Body("Lower is faster. With \"Keep original detail\" the picture itself stays sharp at any setting. Auto starts at a size that suits this device and steps down if frames take too long.")
         }
         Section("Frame rate limit") {
             Choices(listOf(0, 60, 30, 24), config.fpsCap, { if (it == 0) "Auto" else "$it" }) { f -> settings.update { it.copy(fpsCap = f) } }

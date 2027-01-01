@@ -19,7 +19,20 @@ enum class Method(val label: String, val summary: String) {
     Tint("Light overlay", "Dimming and softer contrast only. For the weakest devices"),
 }
 
-enum class Processor(val label: String) { Auto("Auto"), Gpu("GPU"), Cpu("CPU") }
+enum class Processor(val label: String) { Cpu("CPU"), Gpu("GPU") }
+
+/** What the live filter puts on top of the screen. */
+enum class Layer(val label: String, val summary: String) {
+    Correction(
+        "Keep original detail",
+        "Adds only the colour change, so the real picture stays visible underneath in its full resolution and " +
+            "frame rate. Best for films. Very strong effects can trail slightly behind fast motion.",
+    ),
+    Redraw(
+        "Redraw everything",
+        "Replaces the picture with the filtered copy. No trailing, but softer and slightly delayed.",
+    ),
+}
 
 enum class Quality(val label: String, val scale: Float) {
     Auto("Auto", 0f),
@@ -37,7 +50,8 @@ data class Config(
     val effects: Effects = Effects.NEUTRAL,
     val rules: Map<String, AppRule> = emptyMap(),
     val method: Method = Method.Auto,
-    val processor: Processor = Processor.Auto,
+    val processor: Processor = Processor.Cpu,
+    val layer: Layer = Layer.Correction,
     val quality: Quality = Quality.Auto,
     /** 0 means "as fast as the screen". */
     val fpsCap: Int = 0,
@@ -81,7 +95,8 @@ class Settings private constructor(private val prefs: SharedPreferences) {
         effects = parse(prefs.getString("effects", null))?.let(Effects::fromJson) ?: Effects.NEUTRAL,
         rules = decodeRules(prefs.getString("rules", null)),
         method = enum("method", Method.Auto),
-        processor = enum("processor", Processor.Auto),
+        processor = enum("processor", Processor.Cpu),
+        layer = enum("layer", Layer.Correction),
         quality = enum("quality", Quality.Auto),
         fpsCap = prefs.getInt("fpsCap", 0),
         capture = enum("capture", CaptureMode.Auto),
@@ -95,6 +110,7 @@ class Settings private constructor(private val prefs: SharedPreferences) {
         putString("rules", encodeRules(c.rules))
         putString("method", c.method.name)
         putString("processor", c.processor.name)
+        putString("layer", c.layer.name)
         putString("quality", c.quality.name)
         putInt("fpsCap", c.fpsCap)
         putString("capture", c.capture.name)

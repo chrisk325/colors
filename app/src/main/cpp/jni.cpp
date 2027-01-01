@@ -4,6 +4,7 @@
 #include <jni.h>
 
 #include <algorithm>
+#include <cstring>
 #include <new>
 
 #include "filter.h"
@@ -55,22 +56,49 @@ JNIEXPORT void JNICALL JNI_FN(close)(JNIEnv*, jclass, jlong handle) {
     delete s;
 }
 
-JNIEXPORT jboolean JNICALL JNI_FN(render)(JNIEnv* env, jclass, jlong handle, jobject buffer, jint stride,
-                                          jfloatArray params) {
+/**
+ * Filters one frame. When previous holds the frame before it, only rows that changed are touched,
+ * and if nothing changed nothing is drawn at all.
+ *
+ * @return 1 drawn, 0 nothing to do, -1 failed
+ */
+JNIEXPORT jint JNICALL JNI_FN(render)(JNIEnv* env, jclass, jlong handle, jobject current, jint stride,
+                                      jobject previous, jint previousStride, jfloatArray params) {
     auto* s = reinterpret_cast<Session*>(handle);
-    auto* src = static_cast<const uint8_t*>(env->GetDirectBufferAddress(buffer));
-    const jlong capacity = env->GetDirectBufferCapacity(buffer);
+    if (!s) return -1;
+    auto pixels = [&](jobject buffer, jint rowBytes) -> const uint8_t* {
+        if (!buffer) return nullptr;
+        // The last row of an ImageReader plane may be shorter than the stride.
+        const jlong need = static_cast<jlong>(rowBytes) * (s->height - 1) + 4LL * s->width;
+        return env->GetDirectBufferCapacity(buffer) >= need
+                   ? static_cast<const uint8_t*>(env->GetDirectBufferAddress(buffer)) : nullptr;
+    };
+    const uint8_t* src = pixels(current, stride);
+    const uint8_t* old = pixels(previous, previousStride);
     Params p;
-    if (!s || !src || !readParams(env, params, p)) return JNI_FALSE;
-    // The last row of an ImageReader plane may be shorter than the stride.
-    if (capacity < static_cast<jlong>(stride) * (s->height - 1) + 4LL * s->width) return JNI_FALSE;
+    if (!src || !readParams(env, params, p)) return -1;
+
+    ARect dirty{0, 0, s->width, s->height};
+    if (old) {
+        const size_t rowBytes = 4u * s->width;
+        auto same = [&](int y) {
+            return memcmp(src + static_cast<size_t>(y) * stride, old + static_cast<size_t>(y) * previousStride, rowBytes) == 0;
+        };
+        int top = 0, bottom = s->height;
+        while (top < bottom && same(top)) ++top;
+        if (top == bottom) return 0;
+        while (same(bottom - 1)) --bottom;
+        dirty.top = std::max(0, top - Filter::reach(p));
+        dirty.bottom = std::min(s->height, bottom + Filter::reach(p));
+    }
 
     ANativeWindow_Buffer out;
-    if (ANativeWindow_lock(s->window, &out, nullptr) != 0) return JNI_FALSE;
+    // The system copies the clean rows over from the last buffer and widens the area if it cannot.
+    if (ANativeWindow_lock(s->window, &out, &dirty) != 0) return -1;
     View v{src, stride, static_cast<uint8_t*>(out.bits), out.stride * 4,
            std::min(s->width, out.width), std::min(s->height, out.height)};
-    s->filter.process(v, p);
-    return ANativeWindow_unlockAndPost(s->window) == 0 ? JNI_TRUE : JNI_FALSE;
+    s->filter.process(v, p, dirty.top, dirty.bottom);
+    return ANativeWindow_unlockAndPost(s->window) == 0 ? 1 : -1;
 }
 
 /** Clears the output and optionally paints an opaque marker square used by the loop self-test. */

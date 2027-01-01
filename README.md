@@ -11,14 +11,20 @@ Android has no public API for changing the colours of other apps, so there are t
 
 | Method | Effects | Needs | Cost |
 | --- | --- | --- | --- |
-| Live filter | all five | overlay and screen capture permission | one shader pass, or the CPU |
+| Live filter | all five | overlay and screen capture permission | CPU (default) or one GPU shader pass |
 | Root colour matrix | contrast, saturation, brightness, approximate HDR | root | close to nothing |
 | Light overlay | dimming, softer contrast | overlay permission | close to nothing |
 
 **Live filter.** The screen is mirrored with `MediaProjection`, filtered on the GPU (OpenGL ES 2) or
-the CPU (multi-threaded C++), and drawn back on a touch-transparent overlay. The overlay carries
+the CPU (multi-threaded SIMD C++, the default), and drawn back on a touch-transparent overlay. The overlay carries
 SurfaceFlinger's "skip screenshot" flag, otherwise it would film itself in a loop. That flag has no
 public API. A short self-test on every start checks that it works before anything is filtered.
+
+By default the overlay is not a copy of the picture but a *correction layer*: the most transparent
+layer that, blended over the original, gives the filtered result (`filter.cpp`). With moderate
+settings about three quarters of the original stays visible. So a 480p filter does not turn a 4K
+film into 480p, and the film keeps its own frame rate even if the filter drops a frame. The price is
+that strong effects can trail a fast-moving edge by a frame or two; "Redraw everything" avoids that.
 
 **Root colour matrix.** SurfaceFlinger transaction 1015. It requires `HARDWARE_TEST`, which the
 shell user does not hold, so adb and Shizuku cannot use it.
@@ -51,14 +57,19 @@ the lock screen. Without it Android ends screen capture whenever the phone locks
 
 - Protected video (Netflix and similar) cannot be captured. It is shown unfiltered, not black.
 - The live filter adds a little latency. Turn it off per app for fast games.
-- HDR video is captured as SDR. Turn the filter off for those apps.
+- HDR video is captured as SDR, so the correction is only approximate there. For accurate HDR10 or
+  Dolby Vision, turn the filter off for that player.
+- Android composes the captured copy on the GPU, even when the filter itself runs on the CPU.
 - From Android 12L on, a box that reports its HDMI screen as "external" hides the overlay from the
   screen as well. The app then uses single-app capture (Android 14+).
 
 ## Slow devices
 
-Use Engine > Filter resolution and Frame rate limit. With about 2 GB of memory or less, Auto starts
-at 720p and 30 fps. Frames are only drawn when the picture changes.
+- Auto resolution is 480p on the CPU with about 2 GB of memory or less, otherwise 540p.
+- Unchanged rows are skipped: letterbox bars, paused films and still menus cost next to nothing.
+- At most half the CPU cores are used, below the priority of audio and video decoding.
+- If it still stutters: lower Engine > Filter resolution, set the frame rate limit to 24 or 30, or try
+  the other processor.
 
 ## Build
 

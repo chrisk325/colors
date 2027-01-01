@@ -32,9 +32,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.colors.tuner.data.Config
 import app.colors.tuner.data.Effects
 import app.colors.tuner.data.Method
 import app.colors.tuner.data.Preset
+import app.colors.tuner.data.Processor
 import app.colors.tuner.data.Settings
 import app.colors.tuner.engine.Active
 import app.colors.tuner.engine.EngineState
@@ -81,6 +83,7 @@ fun TuneScreen(openSetup: () -> Unit) {
             ) {
                 Presets(config.effects, onEffects)
                 Section { EffectSliders(config.effects, onEffects) }
+                ProcessorSwitch(config, settings)
                 Body("Left and right change a value, OK resets it.")
             }
         }
@@ -94,9 +97,16 @@ fun TuneScreen(openSetup: () -> Unit) {
             Notices(state, openSetup)
             Presets(config.effects, onEffects)
             Section { EffectSliders(config.effects, onEffects) }
+            ProcessorSwitch(config, settings)
             Spacer(Modifier.height(8.dp))
         }
     }
+}
+
+/** CPU or GPU, within reach of the sliders so that the two can be compared on a running video. */
+@Composable
+private fun ProcessorSwitch(config: Config, settings: Settings) = Section("Run effects on") {
+    Choices(Processor.entries, config.processor, { it.label }) { p -> settings.update { it.copy(processor = p) } }
 }
 
 @Composable

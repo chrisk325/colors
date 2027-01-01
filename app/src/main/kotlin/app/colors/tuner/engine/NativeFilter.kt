@@ -15,7 +15,18 @@ object NativeFilter {
 
     @JvmStatic external fun close(handle: Long)
 
-    @JvmStatic external fun render(handle: Long, src: ByteBuffer, stride: Int, params: FloatArray): Boolean
+    /**
+     * @param previous the frame before, or null to redraw everything.
+     * @return 1 drawn, 0 nothing had changed, -1 failed.
+     */
+    @JvmStatic external fun render(
+        handle: Long,
+        current: ByteBuffer,
+        stride: Int,
+        previous: ByteBuffer?,
+        previousStride: Int,
+        params: FloatArray,
+    ): Int
 
     @JvmStatic external fun mark(handle: Long, x: Int, y: Int, size: Int, rgba: Int): Boolean
 

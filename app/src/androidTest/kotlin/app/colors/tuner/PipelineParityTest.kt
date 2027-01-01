@@ -73,8 +73,10 @@ class PipelineParityTest {
         }
     }
 
-    private fun gpu(e: Effects) = run(e) { GpuPipeline(it.surface, w, h, 0, false, silent) }
-    private fun cpu(e: Effects) = run(e) { CpuPipeline(it.surface, w, h, 0, silent) }
+    private fun gpu(e: Effects, correction: Boolean = false) =
+        run(e) { GpuPipeline(it.surface, w, h, 0, correction, false, silent) }
+
+    private fun cpu(e: Effects, correction: Boolean = false) = run(e) { CpuPipeline(it.surface, w, h, 0, correction, silent) }
 
     private fun compare(e: Effects, average: Double) {
         val a = gpu(e)
@@ -100,6 +102,24 @@ class PipelineParityTest {
     @Test fun hdrMatches() = compare(Effects(hdr = 100), 3.0)
 
     @Test fun everythingAtOnceMatches() = compare(Effects(60, 20, 30, 5, 50), 4.0)
+
+    @Test fun correctionBlendedOverTheOriginalEqualsTheFilteredPicture() {
+        val e = Effects(hdr = 30, contrast = 20, saturation = 30, sharpness = 20)
+        for (make in listOf<(Boolean) -> IntArray>({ gpu(e, it) }, { cpu(e, it) })) {
+            val finished = make(false)
+            val layer = make(true)
+            var error = 0L
+            for (i in 0 until w * h) {
+                val c = picture.getPixel(i % w, i / w)
+                val original = intArrayOf(c shr 16 and 255, c shr 8 and 255, c and 255)
+                for (ch in 0..2) {
+                    val blended = layer[i * 4 + ch] + original[ch] * (255 - layer[i * 4 + 3]) / 255f
+                    error += abs(blended - finished[i * 4 + ch]).toLong()
+                }
+            }
+            assertTrue("average error ${error / (w * h * 3f)}", error / (w * h * 3f) < 1f)
+        }
+    }
 
     @Test fun protectedVideoBecomesAHole() {
         val e = Effects(hdr = 80, contrast = -50, brightness = 60, sharpness = 60)

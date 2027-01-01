@@ -17,6 +17,7 @@ import kotlin.math.pow
 
 data class LiveOptions(
     val cpu: Boolean,
+    val correction: Boolean,
     val buffer: Point,
     val fpsCap: Int,
     val extended: Boolean,
@@ -127,9 +128,11 @@ class LiveFilter(
         }
         val p = try {
             if (options.cpu) {
-                CpuPipeline(surface, options.buffer.x, options.buffer.y, options.fpsCap, listener)
+                CpuPipeline(surface, options.buffer.x, options.buffer.y, options.fpsCap, options.correction, listener)
             } else {
-                GpuPipeline(surface, options.buffer.x, options.buffer.y, options.fpsCap, options.extended, listener)
+                GpuPipeline(
+                    surface, options.buffer.x, options.buffer.y, options.fpsCap, options.correction, options.extended, listener,
+                )
             }
         } catch (e: RuntimeException) {
             Log.w(TAG, "pipeline failed", e)

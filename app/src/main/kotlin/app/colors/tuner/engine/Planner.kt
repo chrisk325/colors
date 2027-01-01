@@ -1,17 +1,15 @@
 package app.colors.tuner.engine
 
 import app.colors.tuner.data.Effects
+import app.colors.tuner.data.Layer
 import app.colors.tuner.data.Method
-import app.colors.tuner.data.Processor
 import app.colors.tuner.data.Quality
 
 /** What the device can do, gathered once at start. */
 data class Capabilities(
     val sdk: Int,
     val lowRam: Boolean,
-    val cores: Int,
     val rooted: Boolean,
-    val hardwareGpu: Boolean,
 ) {
     /** SurfaceControl, which keeps the overlay out of its own capture, arrived in Android 9. */
     val canLive get() = sdk >= 28
@@ -46,23 +44,15 @@ object Planner {
         Method.Root, Method.Tint -> false
     }
 
-    fun useCpu(processor: Processor, caps: Capabilities): Boolean = when (processor) {
-        Processor.Cpu -> true
-        Processor.Gpu -> false
-        // A GL stack emulated in software would only add overhead on top of our own SIMD code.
-        Processor.Auto -> !caps.hardwareGpu
-    }
-
     /** Resolution of the filter, in pixels. Sides are even, and the aspect ratio is kept. */
-    fun bufferSize(w: Int, h: Int, quality: Quality, cpu: Boolean, lowRam: Boolean, autoStep: Int): Pair<Int, Int> {
+    fun bufferSize(w: Int, h: Int, quality: Quality, cpu: Boolean, lowRam: Boolean, layer: Layer, autoStep: Int): Pair<Int, Int> {
         val scale = if (quality != Quality.Auto) {
             quality.scale
         } else {
-            val target = when {
-                cpu && lowRam -> 480
-                cpu -> 720
-                lowRam -> 720
-                else -> 1080
+            // A correction only carries colour, so it needs far fewer pixels than a replacement.
+            val target = when (layer) {
+                Layer.Correction -> if (cpu) (if (lowRam) 480 else 540) else (if (lowRam) 540 else 720)
+                Layer.Redraw -> if (cpu) (if (lowRam) 540 else 720) else (if (lowRam) 720 else 1080)
             }
             val fit = (target.toFloat() / minOf(w, h)).coerceAtMost(1f)
             fit * AUTO_STEPS[autoStep.coerceIn(AUTO_STEPS.indices)]
@@ -73,8 +63,11 @@ object Planner {
 
     val AUTO_STEPS = floatArrayOf(1f, 0.75f, 0.5f)
 
-    /** Auto quality steps down when a frame takes longer than this on average. */
-    const val SLOW_FRAME_MS = 22f
+    /**
+     * Auto quality steps down when a frame takes longer than this on average. Half of a 30 fps
+     * frame, so that the filter never competes with the video decoder for long.
+     */
+    const val SLOW_FRAME_MS = 16f
 
     fun fpsCap(chosen: Int, lowRam: Boolean): Int = if (chosen == 0 && lowRam) 30 else chosen
 }

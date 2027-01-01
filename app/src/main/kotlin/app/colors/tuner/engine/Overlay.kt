@@ -33,6 +33,8 @@ data class OverlayHost(val context: Context, val windowType: Int, val trusted: B
 @Suppress("DEPRECATION")
 fun realSize(display: Display): Point = Point().also(display::getRealSize)
 
+// Not hardware accelerated: these windows draw once at most, which is not worth the memory of a
+// GPU context that would stay around for as long as the filter runs.
 @Suppress("DEPRECATION")
 private fun baseParams(host: OverlayHost, size: Point, windowAlpha: Float) = WindowManager.LayoutParams(
     size.x,
@@ -41,8 +43,7 @@ private fun baseParams(host: OverlayHost, size: Point, windowAlpha: Float) = Win
     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
         WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-        WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
     PixelFormat.TRANSLUCENT,
 ).apply {
     gravity = Gravity.TOP or Gravity.START
@@ -95,7 +96,9 @@ class CaptureProofOverlay(
     private var ready = false
 
     init {
-        view.setZOrderOnTop(true)
+        // The surface stays below its (empty) window, the default. The system then knows that nothing
+        // of the window is visible and leaves it out of composition; on top, it would cost the
+        // display hardware one more full-screen layer. Small chips only have a few.
         val format = if (halfFloat) PixelFormat.RGBA_F16 else PixelFormat.RGBA_8888
         view.holder.setFormat(format)
         if (usesSurfaceView) view.holder.setFixedSize(buffer.x, buffer.y)

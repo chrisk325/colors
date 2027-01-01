@@ -14,12 +14,17 @@ data class Kernel(
     val sharpen: Float,
     val hdr: Float,
 ) {
-    /** Layout of `colors::Params` in filter.h. */
-    fun toArray() = FloatArray(12).also { a ->
+    /**
+     * Layout of `colors::Params` in filter.h.
+     *
+     * @param correction output a layer to blend over the original instead of the finished picture.
+     */
+    fun toArray(correction: Boolean) = FloatArray(13).also { a ->
         matrix.forEachIndexed { i, v -> a[i] = v }
         a[9] = offset
         a[10] = sharpen
         a[11] = hdr
+        a[12] = if (correction) 1f else 0f
     }
 
     companion object {

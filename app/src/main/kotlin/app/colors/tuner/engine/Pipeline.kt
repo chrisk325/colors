@@ -52,13 +52,16 @@ internal fun markerY(height: Int) = (height - Marker.SIZE) / 2
 
 /** Shared frame pacing: cap the rate, but never lose the last frame of a burst. */
 internal class Pacer(fpsCap: Int) {
-    private val minInterval = if (fpsCap > 0) 1_000_000_000L / fpsCap - 2_000_000L else 0L
+    // Half a 60 Hz frame of slack, so that vsync jitter never makes us skip a frame we could show.
+    private val minInterval = if (fpsCap > 0) 1_000_000_000L / fpsCap - 8_000_000L else 0L
     private var last = 0L
 
     /** @return 0 to draw now, otherwise milliseconds to wait. */
     fun delayMs(now: Long): Long {
         val wait = last + minInterval - now
-        return if (minInterval == 0L || last == 0L || wait <= 0) 0 else wait / 1_000_000 + 1
+        // The delay only matters for the last frame of a burst. It is longer than one screen
+        // refresh, so that while things keep moving a fresh frame always gets in first.
+        return if (minInterval == 0L || last == 0L || wait <= 0) 0 else wait / 1_000_000 + 20
     }
 
     fun drawn(now: Long) {

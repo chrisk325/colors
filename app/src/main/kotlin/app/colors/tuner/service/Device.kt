@@ -55,13 +55,11 @@ object Device {
         return Capabilities(
             sdk = Build.VERSION.SDK_INT,
             lowRam = am.isLowRamDevice || memory.totalMem < LOW_RAM_BYTES,
-            cores = Runtime.getRuntime().availableProcessors(),
             rooted = rooted,
-            hardwareGpu = gpuName.let { n -> SOFTWARE_GPUS.none { n.contains(it, ignoreCase = true) } },
         )
     }
 
-    /** GL renderer string, read once through a throw-away pbuffer context. */
+    /** GL renderer string for display in the app, read once through a throw-away pbuffer context. */
     val gpuName: String by lazy { runCatching(::queryGpu).getOrNull() ?: "unknown" }
 
     private fun queryGpu(): String? {
@@ -163,5 +161,4 @@ object Device {
         Su.run(grantCommands(context).joinToString("\n")) != null
 
     private const val LOW_RAM_BYTES = 2_200_000_000L
-    private val SOFTWARE_GPUS = listOf("swiftshader", "llvmpipe", "softpipe", "PixelFlinger")
 }

@@ -24,6 +24,7 @@ import kotlin.math.max
  * Filters frames with one full-screen shader pass, plus two tiny passes when HDR is on.
  * Renders only when the screen content changes: a still picture costs nothing.
  *
+ * @param correction output a layer to blend over the original instead of the finished picture.
  * @param extended render highlights above SDR white into an extended-range (scRGB) surface.
  */
 class GpuPipeline(
@@ -31,6 +32,7 @@ class GpuPipeline(
     override val width: Int,
     override val height: Int,
     fpsCap: Int,
+    private val correction: Boolean,
     private val extended: Boolean,
     private val listener: PipelineListener,
 ) : Pipeline {
@@ -272,7 +274,8 @@ class GpuPipeline(
     private fun key(k: Kernel) = buildList {
         if (k.sharpen > 0f) add("SHARPEN")
         if (k.hdr > 0f) add("HDR")
-        if (extended) add("EXTENDED")
+        // Highlights brighter than white cannot be expressed as a blend, so HDR output redraws.
+        if (extended) add("EXTENDED") else if (correction) add("CORRECT")
     }
 
     private fun mainProgram(k: Kernel) = Program(Shaders.VERTEX, Shaders.MAIN, key(k))

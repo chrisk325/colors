@@ -35,7 +35,7 @@ fun EffectPreview(effects: Effects, modifier: Modifier = Modifier) {
         value = withContext(Dispatchers.Default) {
             if (effects.isNeutral) return@withContext source.asImageBitmap()
             val out = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
-            NativeFilter.bitmap(source, out, Kernel.of(effects).toArray())
+            NativeFilter.bitmap(source, out, Kernel.of(effects).toArray(correction = false))
             out.asImageBitmap()
         }
     }
